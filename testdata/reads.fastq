@@ -1,0 +1,13 @@
+@read1 sample=montreal-1
+ACGTNACGGC
++
+IIIIIIIIII
+@read2
+ggccAATT
++read2
+!!!!IIII
+@read3 sample=quebec
+NNNN
++
+####
+

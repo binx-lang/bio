@@ -1,0 +1,6 @@
+{
+  "name": "bio_examples",
+  "dependencies": {
+    "bio": ".."
+  }
+}

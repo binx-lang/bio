@@ -1,0 +1,62 @@
+# Quality-control statistics for a FASTQ file (plain or gzip), with the
+# bio package: reads, bases, GC content, mean quality, and the 11-base
+# k-mers counted in a plain list.
+#
+#   binx run fastq_stats.bx reads.fastq.gz
+
+import bio
+import fs
+import os
+
+fn stats(path: String) -> ! {
+  let k = 11
+  var counts = List.filled(1 << (2 * k), 0)
+  var reads = 0
+  var bases = 0
+  var gc = 0
+  var quality = 0.0
+  let f = fs.open(path)?
+  while true {
+    let r = match bio.next_fastq(f)? {
+      some(r) -> r
+      none -> break
+    }
+    reads++
+    bases += r.seq.len()
+    gc += bio.gc_count(r.seq)
+    quality += bio.mean_quality(r.qual) * r.qual.len().to_float()
+    let codes = bio.kmer_codes(r.seq, k)
+    for code in codes {
+      counts[code] += 1
+    }
+  }
+  fs.close(f)?
+  var distinct = 0
+  var top = 0
+  var top_code = 0
+  for code in 0..counts.len() {
+    let c = counts[code]
+    if c > 0 {
+      distinct++
+    }
+    if c > top {
+      top = c
+      top_code = code
+    }
+  }
+  print("reads {reads}, bases {bases}")
+  print("GC {gc * 10000 / bases} (x0.01 %), mean quality {(quality / bases.to_float()).fixed(2)}")
+  print("distinct {k}-mers {distinct}, most common {bio.kmer_text(top_code, k)} seen {top} times")
+}
+
+fn main() {
+  let args = os.args()
+  if args.len() < 1 {
+    print("usage: fastq_stats FILE.fastq")
+    return
+  }
+  match stats(args[0]) {
+    ok -> {}
+    err(e) -> print("error: {e.message}")
+  }
+}

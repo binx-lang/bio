@@ -1,0 +1,167 @@
+import bio
+import fs
+
+fn fastq_error(path: String) -> String {
+  match bio.read_fastq(path) {
+    ok(rs) -> "no error: {rs.len()} reads"
+    err(e) -> e.message
+  }
+}
+
+fn fasta_error(path: String) -> String {
+  match bio.read_fasta(path) {
+    ok(rs) -> "no error: {rs.len()} sequences"
+    err(e) -> e.message
+  }
+}
+
+# ------------------------------------------------------------ FASTQ
+
+fn test_reads_every_fastq_read() {
+  let reads = bio.read_fastq("testdata/reads.fastq") ?? []
+  assert_eq(reads.len(), 3)
+  assert_eq(reads[0].name, "read1 sample=montreal-1")
+  assert_eq(reads[0].id(), "read1")
+  assert_eq(reads[0].seq, "ACGTNACGGC")
+  assert_eq(reads[0].qual, "IIIIIIIIII")
+  assert_eq(reads[1].id(), "read2")
+  assert_eq(reads[1].seq, "ggccAATT")
+  assert_eq(reads[2].id(), "read3")
+  assert_eq(reads[2].seq, "NNNN")
+}
+
+fn test_reads_gzip_the_same_way() {
+  let plain = bio.read_fastq("testdata/reads.fastq") ?? []
+  let packed = bio.read_fastq("testdata/reads.fastq.gz") ?? []
+  assert_eq(packed.len(), plain.len())
+  for i in 0..plain.len() {
+    assert_eq(packed[i].name, plain[i].name)
+    assert_eq(packed[i].seq, plain[i].seq)
+    assert_eq(packed[i].qual, plain[i].qual)
+  }
+}
+
+fn count_streamed(path: String) -> Int! {
+  let f = fs.open(path)?
+  var n = 0
+  var bases = 0
+  while true {
+    match bio.next_fastq(f)? {
+      some(r) -> {
+        n++
+        bases += r.seq.len()
+      }
+      none -> break
+    }
+  }
+  fs.close(f)?
+  n * 1000 + bases
+}
+
+fn test_reads_one_at_a_time() {
+  assert_eq(count_streamed("testdata/reads.fastq") ?? -1, 3022)
+}
+
+fn test_says_what_is_wrong_with_a_fastq_file() {
+  assert_eq(fastq_error("testdata/no_at.fastq"), "not a FASTQ read: a read starts with `@`, but this line starts with byte 114")
+  assert_eq(fastq_error("testdata/no_plus.fastq"), "FASTQ read `read1`: the line after the bases must start with `+`")
+  assert_eq(fastq_error("testdata/empty_plus.fastq"), "FASTQ read `read1`: the line after the bases must start with `+`")
+  assert_eq(fastq_error("testdata/short_qual.fastq"), "FASTQ read `read1` has 4 bases but 3 qualities")
+  assert_eq(fastq_error("testdata/cut_after_name.fastq"), "FASTQ read `read1` ends after its name: the bases are missing")
+  assert_eq(fastq_error("testdata/cut_after_bases.fastq"), "FASTQ read `read1` ends after its bases: the `+` line is missing")
+  assert_eq(fastq_error("testdata/cut_before_qual.fastq"), "FASTQ read `read1` ends before its qualities")
+}
+
+fn test_a_missing_file_is_an_error() {
+  assert_eq(fastq_error("testdata/nowhere.fastq"), "could not open \"testdata/nowhere.fastq\": no such file or folder")
+  assert_eq(fasta_error("testdata/nowhere.fasta"), "could not open \"testdata/nowhere.fasta\": no such file or folder")
+}
+
+# ------------------------------------------------------------ FASTA
+
+fn test_reads_fasta_over_several_lines() {
+  let seqs = bio.read_fasta("testdata/genome.fasta") ?? []
+  assert_eq(seqs.len(), 3)
+  assert_eq(seqs[0].name, "chr1 Montreal test")
+  assert_eq(seqs[0].id(), "chr1")
+  assert_eq(seqs[0].seq, "ACGTACGTGGCCAAAA")
+  assert_eq(seqs[0].qual, "")
+  assert_eq(seqs[1].seq, "TTTT")
+  assert_eq(seqs[2].id(), "empty")
+  assert_eq(seqs[2].seq, "")
+}
+
+fn test_fasta_needs_a_name_first() {
+  assert_eq(fasta_error("testdata/headless.fasta"), "not a FASTA file: the first sequence has no `>name` line before it")
+}
+
+# ------------------------------------------------------------ sequences
+
+fn test_reverse_complement() {
+  assert_eq(bio.reverse_complement("ACCGN"), "NCGGT")
+  assert_eq(bio.reverse_complement("acgtn"), "nacgt")
+  assert_eq(bio.reverse_complement("GATTACA"), "TGTAATC")
+  assert_eq(bio.reverse_complement("RY"), "NN")
+  assert_eq(bio.reverse_complement(""), "")
+  let dna = "ACGTTGCAAGGCCTTAAN"
+  assert_eq(bio.reverse_complement(bio.reverse_complement(dna)), dna)
+}
+
+fn test_gc() {
+  assert_eq(bio.gc_count("ACGTNacgt"), 4)
+  assert_eq(bio.gc_count(""), 0)
+  assert_eq(bio.gc_content("GGCA"), 0.75)
+  assert_eq(bio.gc_content("GCNN"), 1.0)
+  assert_eq(bio.gc_content("NNNN"), 0.0)
+  assert_eq(bio.gc_content(""), 0.0)
+}
+
+fn test_mean_quality() {
+  assert_eq(bio.mean_quality("IIII"), 40.0)
+  assert_eq(bio.mean_quality("!I"), 20.0)
+  assert_eq(bio.mean_quality(""), 0.0)
+}
+
+fn test_base_codes() {
+  assert_eq(bio.base_code(65), 0)
+  assert_eq(bio.base_code(99), 1)
+  assert_eq(bio.base_code(71), 2)
+  assert_eq(bio.base_code(116), 3)
+  assert_eq(bio.base_code(78), -1)
+  # Not letters at all, and the bytes around the alphabet.
+  for b in [-5, 0, 10, 64, 96, 95, 117, 200] {
+    assert_eq(bio.base_code(b), -1)
+  }
+}
+
+# ------------------------------------------------------------ k-mers
+
+fn test_kmers() {
+  let codes = bio.kmers("ACGT", 2) ?? []
+  assert_eq(codes.len(), 3)
+  assert_eq(bio.kmer_text(codes[0], 2), "AC")
+  assert_eq(bio.kmer_text(codes[1], 2), "CG")
+  assert_eq(bio.kmer_text(codes[2], 2), "GT")
+  # An N starts over: only ACG and TTA have three bases in a row.
+  let around_n = bio.kmers("ACGNTTA", 3) ?? []
+  assert_eq(around_n.len(), 2)
+  assert_eq(bio.kmer_text(around_n[0], 3), "ACG")
+  assert_eq(bio.kmer_text(around_n[1], 3), "TTA")
+  assert_eq((bio.kmers("AC", 3) ?? [0]).len(), 0)
+}
+
+fn test_kmers_up_to_31_bases() {
+  let seq = "ACGTACGTACGTACGTACGTACGTACGTACGTT"
+  let codes = bio.kmers(seq, 31) ?? []
+  assert_eq(codes.len(), 3)
+  assert_eq(bio.kmer_text(codes[2], 31), seq.slice(2, 33))
+}
+
+fn test_kmers_k_out_of_range() {
+  for k in [0, 32, -1] {
+    match bio.kmers("ACGT", k) {
+      ok(codes) -> panic("k = {k} gave {codes.len()} codes")
+      err(e) -> assert_eq(e.message, "k must be from 1 to 31, but it is {k}")
+    }
+  }
+}
