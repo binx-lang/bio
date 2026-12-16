@@ -61,10 +61,10 @@ Every problem in a file is an error that says what was wrong and in which read: 
 
 | | Time |
 |---|---|
-| `examples/fastq_stats.bx`, with this package | 1.8 s |
+| `examples/fastq_stats.bx`, with this package | 1.5 s |
 | The same statistics in one hand-written BinX loop (`bench/bio` in the compiler's repository) | 1.15 s |
-| Rust, hand-written: standard library / noodles | 1.08 s / 1.00 s |
-| C, hand-written | 0.97 s |
+| Rust, hand-written: standard library / noodles | 1.24 s / 1.18 s |
+| C, hand-written | 1.08 s |
 
 The package version reads each sequence three times (GC, quality, k-mers) and makes a small list of k-mer codes per read, which is the price of separate functions. When one pass matters, write the loop with `s.byte(i)` and `bio.base_code`, as `bench/bio` does.
 
