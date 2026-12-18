@@ -75,3 +75,7 @@ binx test --coverage
 ```
 
 Every function, and every error, is tested: 100% of `bio.bx` runs in the tests. The files they read are in `testdata/`.
+
+## License
+
+Apache License, Version 2.0: see [LICENSE](LICENSE) and [NOTICE](NOTICE).
