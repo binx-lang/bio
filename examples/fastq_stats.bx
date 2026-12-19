@@ -30,7 +30,7 @@ fn stats(path: String) -> ! {
       counts[code] += 1
     }
   }
-  fs.close(f)?
+  f.close()?
   var distinct = 0
   var top = 0
   var top_code = 0

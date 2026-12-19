@@ -14,13 +14,13 @@ type Record {
   name: String
   seq: String
   qual: String
-}
 
-// The name up to the first space: `read7 sample=montreal` gives `read7`.
-fn id(r: Record) -> String {
-  match r.name.find(" ") {
-    some(at) -> r.name.slice(0, at)
-    none -> r.name
+  // The name up to the first space: `read7 sample=montreal` gives `read7`.
+  fn id(self) -> String {
+    match self.name.find(" ") {
+      some(at) -> self.name.slice(0, at)
+      none -> self.name
+    }
   }
 }
 
@@ -75,7 +75,7 @@ fn read_fastq(path: String) -> List[Record]! {
       none -> break
     }
   }
-  fs.close(f)?
+  f.close()?
   out
 }
 
@@ -106,7 +106,7 @@ fn read_fasta(path: String) -> List[Record]! {
       started = true
     } else {
       if not started {
-        fs.close(f)?
+        f.close()?
         return error("not a FASTA file: the first sequence has no `>name` line before it")
       }
       parts.push(line)
@@ -115,7 +115,7 @@ fn read_fasta(path: String) -> List[Record]! {
   if started {
     out.push(Record(name, parts.join(""), ""))
   }
-  fs.close(f)?
+  f.close()?
   out
 }
 
