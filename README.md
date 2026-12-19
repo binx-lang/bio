@@ -5,7 +5,7 @@ DNA for [BinX](https://github.com/binx-lang/compiler): FASTQ and FASTA files (pl
 It's plain BinX on top of the standard library: no C code, the same overflow and bounds checks as your own code, and only the functions you call end up in your program.
 
 ```sh
-binx add github.com/binx-lang/bio
+binx add github.com/binx-packages/bio
 ```
 
 ```
