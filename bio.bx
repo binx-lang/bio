@@ -1,22 +1,22 @@
-# bio: DNA for BinX.
-#
-# Reads FASTQ and FASTA files (gzip too, including bgzip), and works on
-# sequences: reverse complements, GC content, quality scores and k-mers.
-# Plain BinX on top of the standard library: no C code, the same checks as
-# your own code, and only the functions you call end up in your program.
+// bio: DNA for BinX.
+//
+// Reads FASTQ and FASTA files (gzip too, including bgzip), and works on
+// sequences: reverse complements, GC content, quality scores and k-mers.
+// Plain BinX on top of the standard library: no C code, the same checks as
+// your own code, and only the functions you call end up in your program.
 
 import fs
 
-# One read of a FASTQ file, or one sequence of a FASTA file. `name` is the
-# whole header line without its `@` or `>`; FASTA has no qualities, so
-# `qual` is empty there.
+// One read of a FASTQ file, or one sequence of a FASTA file. `name` is the
+// whole header line without its `@` or `>`; FASTA has no qualities, so
+// `qual` is empty there.
 type Record {
   name: String
   seq: String
   qual: String
 }
 
-# The name up to the first space: `read7 sample=montreal` gives `read7`.
+// The name up to the first space: `read7 sample=montreal` gives `read7`.
 fn id(r: Record) -> String {
   match r.name.find(" ") {
     some(at) -> r.name.slice(0, at)
@@ -24,15 +24,15 @@ fn id(r: Record) -> String {
   }
 }
 
-# ------------------------------------------------------------ FASTQ
+// ------------------------------------------------------------ FASTQ
 
-# The next read of a FASTQ file opened with `fs.open`, or `none` at the
-# end. A read is four lines: `@name`, the bases, a line starting with `+`,
-# and one quality character per base. Anything else is an error that says
-# which read and what was wrong.
+// The next read of a FASTQ file opened with `fs.open`, or `none` at the
+// end. A read is four lines: `@name`, the bases, a line starting with `+`,
+// and one quality character per base. Anything else is an error that says
+// which read and what was wrong.
 fn next_fastq(f: fs.File) -> Record?! {
   var head = ""
-  # Blank lines between reads (or at the end) are skipped.
+  // Blank lines between reads (or at the end) are skipped.
   while head == "" {
     head = match f.read_line()? {
       some(t) -> t
@@ -64,8 +64,8 @@ fn next_fastq(f: fs.File) -> Record?! {
   Record(name, seq, qual)
 }
 
-# Every read of a FASTQ file (plain or gzip). For a big file, read one at a
-# time with `next_fastq` instead: memory then stays the same for any size.
+// Every read of a FASTQ file (plain or gzip). For a big file, read one at a
+// time with `next_fastq` instead: memory then stays the same for any size.
 fn read_fastq(path: String) -> List[Record]! {
   let f = fs.open(path)?
   var out: List[Record] = []
@@ -79,10 +79,10 @@ fn read_fastq(path: String) -> List[Record]! {
   out
 }
 
-# ------------------------------------------------------------ FASTA
+// ------------------------------------------------------------ FASTA
 
-# Every sequence of a FASTA file (plain or gzip): a `>name` line, then the
-# bases, over any number of lines. Lines starting with `;` are comments.
+// Every sequence of a FASTA file (plain or gzip): a `>name` line, then the
+// bases, over any number of lines. Lines starting with `;` are comments.
 fn read_fasta(path: String) -> List[Record]! {
   let f = fs.open(path)?
   var out: List[Record] = []
@@ -119,14 +119,14 @@ fn read_fasta(path: String) -> List[Record]! {
   out
 }
 
-# ------------------------------------------------------------ sequences
+// ------------------------------------------------------------ sequences
 
-# A base's 2-bit code: A 0, C 1, G 2, T 3 (lowercase too); -1 for anything
-# else (N and the other IUPAC codes).
+// A base's 2-bit code: A 0, C 1, G 2, T 3 (lowercase too); -1 for anything
+// else (N and the other IUPAC codes).
 fn base_code(b: Int) -> Int {
-  # Without a branch per letter: on DNA, the processor can't guess which
-  # letter comes next. Bit 5 makes a letter lowercase; the bits of
-  # 0x80045 mark a, c, g and t counting from a.
+  // Without a branch per letter: on DNA, the processor can't guess which
+  // letter comes next. Bit 5 makes a letter lowercase; the bits of
+  // 0x80045 mark a, c, g and t counting from a.
   if b < 65 or b > 116 {
     return -1
   }
@@ -134,13 +134,13 @@ fn base_code(b: Int) -> Int {
   if d < 0 or (0x80045 >> d) & 1 == 0 {
     return -1
   }
-  # Bits 1 and 2 of the letter: A 0, C 1, G 3, T 2; then G and T swap.
+  // Bits 1 and 2 of the letter: A 0, C 1, G 3, T 2; then G and T swap.
   let c = (b >> 1) & 3
   c ^ (c >> 1)
 }
 
-# The base that pairs with byte `b`: A-T and C-G, keeping lowercase; N for
-# anything else.
+// The base that pairs with byte `b`: A-T and C-G, keeping lowercase; N for
+// anything else.
 fn complement(b: Int) -> Int {
   match b {
     65 -> 84
@@ -156,18 +156,18 @@ fn complement(b: Int) -> Int {
   }
 }
 
-# The other strand, read in its own direction: `ACCGN` gives `NCGGT`.
+// The other strand, read in its own direction: `ACCGN` gives `NCGGT`.
 fn reverse_complement(seq: String) -> String {
   let n = seq.len()
   var out = List.filled(n, 0)
   for i in 0..n {
     out[i] = complement(seq.byte(n - 1 - i))
   }
-  # Every byte is an ASCII letter, so this is never `none`.
+  // Every byte is an ASCII letter, so this is never `none`.
   String.from_bytes(out) ?? ""
 }
 
-# How many bases are G or C (either case).
+// How many bases are G or C (either case).
 fn gc_count(seq: String) -> Int {
   var gc = 0
   for i in 0..seq.len() {
@@ -179,8 +179,8 @@ fn gc_count(seq: String) -> Int {
   gc
 }
 
-# The share of G and C among the A, C, G and T bases, from 0.0 to 1.0
-# (N doesn't count). 0.0 for a sequence without any.
+// The share of G and C among the A, C, G and T bases, from 0.0 to 1.0
+// (N doesn't count). 0.0 for a sequence without any.
 fn gc_content(seq: String) -> Float {
   var gc = 0
   var acgt = 0
@@ -199,8 +199,8 @@ fn gc_content(seq: String) -> Float {
   gc.to_float() / acgt.to_float()
 }
 
-# The mean Phred quality of a FASTQ quality line (Phred+33, as Illumina
-# writes it since 2011): `I` is 40. 0.0 for an empty line.
+// The mean Phred quality of a FASTQ quality line (Phred+33, as Illumina
+// writes it since 2011): `I` is 40. 0.0 for an empty line.
 fn mean_quality(qual: String) -> Float {
   if qual.len() == 0 {
     return 0.0
@@ -212,12 +212,12 @@ fn mean_quality(qual: String) -> Float {
   total.to_float() / qual.len().to_float()
 }
 
-# ------------------------------------------------------------ k-mers
+// ------------------------------------------------------------ k-mers
 
-# The code of every k-mer of `seq` that has only A, C, G and T, in order:
-# 2 bits per base, so a code is from 0 to 4^k - 1 and can index a list of
-# counts. A k-mer with an N in it is skipped. `k` must be from 1 to 31 (a
-# code has to fit in an Int).
+// The code of every k-mer of `seq` that has only A, C, G and T, in order:
+// 2 bits per base, so a code is from 0 to 4^k - 1 and can index a list of
+// counts. A k-mer with an N in it is skipped. `k` must be from 1 to 31 (a
+// code has to fit in an Int).
 fn kmers(seq: String, k: Int) -> List[Int]! {
   if k < 1 or k > 31 {
     return error("k must be from 1 to 31, but it is {k}")
@@ -225,8 +225,8 @@ fn kmers(seq: String, k: Int) -> List[Int]! {
   kmer_codes(seq, k)
 }
 
-# `kmers` for a `k` known to be from 1 to 31, without the result to
-# unwrap: for the innermost loop of a k-mer counter.
+// `kmers` for a `k` known to be from 1 to 31, without the result to
+// unwrap: for the innermost loop of a k-mer counter.
 fn kmer_codes(seq: String, k: Int) -> List[Int] {
   let mask = (1 << (2 * k)) - 1
   var out: List[Int] = []
@@ -247,7 +247,7 @@ fn kmer_codes(seq: String, k: Int) -> List[Int] {
   out
 }
 
-# The k-mer a code stands for: `kmer_text(6, 2)` is `CG`.
+// The k-mer a code stands for: `kmer_text(6, 2)` is `CG`.
 fn kmer_text(code: Int, k: Int) -> String {
   var out = List.filled(k, 0)
   var rest = code

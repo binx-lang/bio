@@ -1,8 +1,8 @@
-# Quality-control statistics for a FASTQ file (plain or gzip), with the
-# bio package: reads, bases, GC content, mean quality, and the 11-base
-# k-mers counted in a plain list.
-#
-#   binx run fastq_stats.bx reads.fastq.gz
+// Quality-control statistics for a FASTQ file (plain or gzip), with the
+// bio package: reads, bases, GC content, mean quality, and the 11-base
+// k-mers counted in a plain list.
+//
+//   binx run fastq_stats.bx reads.fastq.gz
 
 import bio
 import fs
