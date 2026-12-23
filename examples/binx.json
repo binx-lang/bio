@@ -2,5 +2,10 @@
   "name": "bio_examples",
   "dependencies": {
     "bio": ".."
+  },
+  "permissions": {
+    "bio": [
+      "files"
+    ]
   }
 }
