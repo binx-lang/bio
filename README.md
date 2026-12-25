@@ -31,7 +31,7 @@ fn count(path: String) -> Int! {
       none -> break
     }
   }
-  fs.close(f)?
+  f.close()?
   n
 }
 ```
